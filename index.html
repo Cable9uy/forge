@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Forge – Guided Home Workouts</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+:root {
+  --bg-dark:#050608;--bg-mid:#1b1e24;
+  --gold:#d4af37;--gold-soft:rgba(212,175,55,.15);
+  --light:#f5f5f5;--muted:#b0b3b8;
+  --rad:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui;}
+body{
+  background:radial-gradient(circle at top,#111318 0,#050608 55%);
+  color:var(--light);min-height:100vh;padding:16px;
+}
+
+/* Fade + splash */
+.fade{opacity:0;transform:translateY(10px);transition:opacity .6s,transform .6s;}
+.fade.show{opacity:1;transform:translateY(0);}
+#splash{
+  position:fixed;inset:0;background:#050608;
+  display:flex;align-items:center;justify-content:center;
+  flex-direction:column;
+  z-index:999;opacity:1;transition:opacity 1s;
+}
+#splash.hide{opacity:0;pointer-events:none;}
+
+.splash-anvil{
+  width:64px;height:64px;
+  fill:var(--gold);
+  filter:drop-shadow(0 0 12px rgba(212,175,55,0.7));
+  margin-bottom:12px;
+}
+
+.splash-text{
+  font-size:42px;font-weight:700;letter-spacing:.1em;color:var(--muted);
+}
+
+/* Glowing O */
+.forge-o{
+  color:var(--gold);
+  text-shadow:
+    0 0 6px rgba(212,175,55,0.7),
+    0 0 12px rgba(212,175,55,0.5),
+    0 0 20px rgba(212,175,55,0.3);
+}
+
+/* Layout */
+.app-shell{max-width:480px;margin:0 auto;}
+header{display:flex;justify-content:space-between;margin-bottom:18px;}
+.logo{display:flex;gap:10px;align-items:center;}
+.logo-icon{
+  width:32px;height:32px;border-radius:50%;
+  background:linear-gradient(135deg,var(--gold),#f7e27c);
+  display:flex;align-items:center;justify-content:center;
+  padding:4px;
+}
+.logo-icon svg{width:22px;height:22px;fill:#111;}
+
+.logo-text{font-weight:600;font-size:18px;color:var(--muted);}
+.logo-text span{color:var(--gold);}
+.tagline{font-size:11px;color:var(--muted);}
+
+/* Sections */
+.section{
+  background:var(--bg-mid);border-radius:var(--rad);
+  padding:14px;margin-bottom:14px;
+  border:1px solid rgba(255,255,255,.05);
+}
+.section-header{display:flex;justify-content:space-between;margin-bottom:10px;}
+.section-title{font-size:15px;font-weight:600;}
+.section-subtitle{font-size:11px;color:var(--muted);}
+
+/* Chips */
+.chip-row{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;}
+.chip{
+  padding:6px 10px;border-radius:999px;font-size:12px;
+  background:rgba(255,255,255,.05);color:var(--muted);
+  border:1px solid rgba(255,255,255,.1);cursor:pointer;
+}
+.chip.active{background:var(--gold-soft);border-color:var(--gold);color:var(--gold);}
+
+/* Buttons */
+button{
+  border:none;cursor:pointer;border-radius:999px;
+  padding:10px 14px;font-size:14px;font-weight:500;
+}
+button.primary{background:linear-gradient(135deg,var(--gold),#f7e27c);color:#111;}
+button.secondary{background:rgba(255,255,255,.05);color:var(--light);border:1px solid rgba(255,255,255,.1);}
+.btn-row{display:flex;gap:8px;margin-top:8px;}
+
+/* Workout list */
+.workout-list{margin-top:10px;background:rgba(0,0,0,.3);padding:10px;border-radius:12px;}
+.workout-item{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed rgba(255,255,255,.1);}
+.workout-item:last-child{border-bottom:none;}
+
+/* Weekly plan */
+.week-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:10px;}
+.day-card{
+  background:rgba(0,0,0,.3);border-radius:10px;padding:6px 4px;
+  text-align:center;font-size:11px;border:1px solid rgba(255,255,255,.05);
+  cursor:pointer;position:relative;
+}
+.day-label{font-weight:600;}
+.day-plan{font-size:10px;color:var(--gold);}
+.day-dot{position:absolute;top:4px;right:4px;width:8px;height:8px;background:var(--gold);border-radius:50%;}
+
+/* Progress */
+.progress-bar{height:6px;background:rgba(255,255,255,.1);border-radius:999px;margin-top:10px;}
+.progress-fill{height:100%;width:0%;background:var(--gold);border-radius:999px;transition:.35s;}
+
+/* Flow + summary */
+#flow-section,#summary-section,#activities-screen,#settings-screen{display:none;}
+.flow-title{font-size:18px;font-weight:600;}
+.flow-timer{font-size:32px;text-align:center;color:var(--gold);}
+.progress-outer{width:100%;height:10px;background:rgba(255,255,255,.1);border-radius:999px;overflow:hidden;margin-bottom:14px;}
+.progress-inner{height:100%;width:0%;background:var(--gold);transition:width .2s linear;}
+.summary-row{display:flex;justify-content:space-between;margin-bottom:6px;}
+.badge{padding:6px 10px;background:var(--gold-soft);border:1px solid var(--gold);border-radius:999px;color:var(--gold);font-size:11px;margin-top:8px;}
+
+/* Bottom Navigation */
+#bottom-nav{
+  position:fixed;bottom:0;left:0;right:0;
+  background:#0a0b0d;border-top:1px solid rgba(255,255,255,.1);
+  display:flex;justify-content:space-around;padding:10px 0;z-index:900;
+}
+.nav-item{
+  display:flex;flex-direction:column;align-items:center;
+  font-size:11px;color:var(--muted);cursor:pointer;
+}
+.nav-item svg{
+  width:22px;height:22px;stroke:var(--gold);fill:none;stroke-width:2;
+  margin-bottom:4px;
+}
+.nav-item.active{color:var(--gold);}
+</style>
+
+</head>
+
+<body>
+
+<!-- SPLASH MODULE -->
+<div id="splash">
+  <svg class="splash-anvil" viewBox="0 0 64 64">
+    <path d="M4 36h20l4-6h20l4 6h8v6H4v-6zm36-18h12v6H36l-4 6H20v-6h12l4-6z"/>
+  </svg>
+  <div class="splash-text">
+    F<span class="forge-o">O</span>RGE
+  </div>
+</div>
+
+
+<div id="main-app" class="app-shell fade">
+
+  <!-- HOME MODULE -->
+<div id="home-screen">
+
+  <header>
+    <div class="logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 64 64">
+          <path d="M4 36h20l4-6h20l4 6h8v6H4v-6zm36-18h12v6H36l-4 6H20v-6h12l4-6z"/>
+        </svg>
+      </div>
+      <div>
+        <div class="logo-text">
+          F<span class="forge-o">O</span>RGE
+        </div>
+        <div class="tagline">Home workouts</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- TODAY’S SESSION -->
+  <section class="section">
+    <div class="section-header">
+      <div class="section-title">Today’s Session</div>
+      <div class="section-subtitle">Generate & run</div>
+    </div>
+
+    <div class="chip-row" id="duration-chips">
+      <div class="chip active" data-duration="10">10 min</div>
+      <div class="chip" data-duration="15">15 min</div>
+      <div class="chip" data-duration="20">20 min</div>
+      <div class="chip" data-duration="25">25 min</div>
+      <div class="chip" data-duration="30">30 min</div>
+    </div>
+
+    <div class="chip-row" id="focus-chips">
+      <div class="chip active" data-focus="Full Body">Full body</div>
+      <div class="chip" data-focus="Cardio">Cardio</div>
+      <div class="chip" data-focus="Core">Core</div>
+    </div>
+
+    <div class="btn-row">
+      <button class="secondary" id="generate-btn">⚡ Generate</button>
+      <button class="primary" id="start-session-btn">▶ Start</button>
+    </div>
+
+    <div class="workout-list" id="workout-list"></div>
+  </section>
+
+  <!-- WEEKLY PLAN -->
+  <section class="section">
+    <div class="section-header">
+      <div class="section-title">Weekly Plan</div>
+      <div class="section-subtitle">Tap a day to set focus</div>
+    </div>
+
+    <div class="week-grid" id="week-grid"></div>
+
+    <div class="progress-bar">
+      <div class="progress-fill" id="sessions-progress"></div>
+    </div>
+  </section>
+
+</div>
+
+
+  <!-- ACTIVITIES MODULE (PART 1) -->
+<div id="activities-screen">
+
+  <header>
+    <div class="logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 64 64">
+          <path d="M4 36h20l4-6h20l4 6h8v6H4v-6zm36-18h12v6H36l-4 6H20v-6h12l4-6z"/>
+        </svg>
+      </div>
+      <div>
+        <div class="logo-text">Activities</div>
+        <div class="tagline">Exercise library</div>
+      </div>
+    </div>
+  </header>
+
+  <section class="section">
+    <div class="section-header">
+      <div class="section-title">Exercise Library</div>
+      <div class="section-subtitle">Tap an exercise</div>
+    </div>
+
+    <div id="activities-grid" class="week-grid" style="grid-template-columns:repeat(3,1fr);gap:10px;">
+
+      <!-- 1. Squats -->
+      <div class="day-card" data-ex="Squats">
+        <svg viewBox="0 0 24 24"><path d="M6 9h12v2H6zm2 4h8v2H8zm3 4h2v2h-2z"/></svg>
+        <div class="day-label">Squats</div>
+      </div>
+
+      <!-- 2. Lunges -->
+      <div class="day-card" data-ex="Lunges">
+        <svg viewBox="0 0 24 24"><path d="M5 12h6v2H5zm8 0h6v2h-6z"/></svg>
+        <div class="day-label">Lunges</div>
+      </div>
+
+      <!-- 3. Push‑ups -->
+      <div class="day-card" data-ex="Push-ups">
+        <svg viewBox="0 0 24 24"><path d="M4 13h16v2H4z"/></svg>
+        <div class="day-label">Push-ups</div>
+      </div>
+
+      <!-- 4. Plank -->
+      <div class="day-card" data-ex="Plank">
+        <svg viewBox="0 0 24 24"><path d="M3 12h18v2H3z"/></svg>
+        <div class="day-label">Plank</div>
+      </div>
+
+      <!-- 5. Side Plank -->
+      <div class="day-card" data-ex="Side Plank">
+        <svg viewBox="0 0 24 24"><path d="M6 12h12v2H6z"/></svg>
+        <div class="day-label">Side Plank</div>
+      </div>
+
+      <!-- 6. Burpees -->
+      <div class="day-card" data-ex="Burpees">
+        <svg viewBox="0 0 24 24"><path d="M4 10h16v2H4z"/></svg>
+        <div class="day-label">Burpees</div>
+      </div>
+
+      <!-- 7. Mountain Climbers -->
+      <div class="day-card" data-ex="Mountain Climbers">
+        <svg viewBox="0 0 24 24"><path d="M3 14h18v2H3z"/></svg>
+        <div class="day-label">Mountain Climbers</div>
+      </div>
+
+      <!-- 8. High Knees -->
+      <div class="day-card" data-ex="High Knees">
+        <svg viewBox="0 0 24 24"><path d="M8 10h8v2H8z"/></svg>
+        <div class="day-label">High Knees</div>
+      </div>
+
+      <!-- 9. Jumping Jacks -->
+      <div class="day-card" data-ex="Jumping Jacks">
+        <svg viewBox="0 0 24 24"><path d="M5 11h14v2H5z"/></svg>
+        <div class="day-label">Jumping Jacks</div>
+      </div>
+
+      <!-- 10. Glute Bridge -->
+      <div class="day-card" data-ex="Glute Bridge">
+        <svg viewBox="0 0 24 24"><path d="M4 13h16v2H4z"/></svg>
+        <div class="day-label">Glute Bridge</div>
+      </div>
+
+      <!-- 11. Crunches -->
+      <div class="day-card" data-ex="Crunches">
+        <svg viewBox="0 0 24 24"><path d="M6 12h12v2H6z"/></svg>
+        <div class="day-label">Crunches</div>
+      </div>
+
+      <!-- 12. Bicycle Crunch -->
+      <div class="day-card" data-ex="Bicycle Crunch">
+        <svg viewBox="0 0 24 24"><path d="M4 12h16v2H4z"/></svg>
+        <div class="day-label">Bicycle Crunch</div>
+      </div>
+
+      <!-- 13. Leg Raises -->
+      <div class="day-card" data-ex="Leg Raises">
+        <svg viewBox="0 0 24 24"><path d="M4 14h16v2H4z"/></svg>
+        <div class="day-label">Leg Raises</div>
+      </div>
+
+      <!-- 14. Russian Twists -->
+      <div class="day-card" data-ex="Russian Twists">
+        <svg viewBox="0 0 24 24"><path d="M6 13h12v2H6z"/></svg>
+        <div class="day-label">Russian Twists</div>
+      </div>
+
+      <!-- 15. Hip Abductions -->
+      <div class="day-card" data-ex="Hip Abductions">
+        <svg viewBox="0 0 24 24"><path d="M5 12h14v2H5z"/></svg>
+        <div class="day-label">Hip Abductions</div>
+      </div>
+
+      <!-- 16. Calf Raises -->
+      <div class="day-card" data-ex="Calf Raises">
+        <svg viewBox="0 0 24 24"><path d="M8 14h8v2H8z"/></svg>
+        <div class="day-label">Calf Raises</div>
+      </div>
+
+      <!-- 17. Wall Sit -->
+      <div class="day-card" data-ex="Wall Sit">
+        <svg viewBox="0 0 24 24"><path d="M4 12h16v2H4z"/></svg>
+        <div class="day-label">Wall Sit</div>
+      </div>
+
+      <!-- 18. Tricep Dips -->
+      <div class="day-card" data-ex="Tricep Dips">
+        <svg viewBox="0 0 24 24"><path d="M6 14h12v2H6z"/></svg>
+        <div class="day-label">Tricep Dips</div>
+      </div>
+
+      <!-- 19. Arm Circles -->
+      <div class="day-card" data-ex="Arm Circles">
+        <svg viewBox="0 0 24 24"><path d="M12 6a6 6 0 110 12 6 6 0 010-12z"/></svg>
+        <div class="day-label">Arm Circles</div>
+      </div>
+
+      <!-- 20. Shoulder Taps -->
+      <div class="day-card" data-ex="Shoulder Taps">
+        <svg viewBox="0 0 24 24"><path d="M4 11h16v2H4z"/></svg>
+        <div class="day-label">Shoulder Taps</div>
+      </div>
+
+      <!-- 21. Bear Crawl -->
+      <div class="day-card" data-ex="Bear Crawl">
+        <svg viewBox="0 0 24 24"><path d="M3 13h18v2H3z"/></svg>
+        <div class="day-label">Bear Crawl</div>
+      </div>
+
+      <!-- 22. Skaters -->
+      <div class="day-card" data-ex="Skaters">
+        <svg viewBox="0 0 24 24"><path d="M5 13h14v2H5z"/></svg>
+        <div class="day-label">Skaters</div>
+      </div>
+
+      <!-- 23. Reverse Crunch -->
+      <div class="day-card" data-ex="Reverse Crunch">
+        <svg viewBox="0 0 24 24"><path d="M6 12h12v2H6z"/></svg>
+        <div class="day-label">Reverse Crunch</div>
+      </div>
+
+      <!-- 24. Superman -->
+      <div class="day-card" data-ex="Superman">
+        <svg viewBox="0 0 24 24"><path d="M4 12h16v2H4z"/></svg>
+        <div class="day-label">Superman</div>
+      </div>
+
+      <!-- 25. Dead Bug -->
+      <div class="day-card" data-ex="Dead Bug">
+        <svg viewBox="0 0 24 24"><path d="M5 12h14v2H5z"/></svg>
+        <div class="day-label">Dead Bug</div>
+      </div>
+
+      <!-- 26. Flutter Kicks -->
+      <div class="day-card" data-ex="Flutter Kicks">
+        <svg viewBox="0 0 24 24"><path d="M4 13h16v2H4z"/></svg>
+        <div class="day-label">Flutter Kicks</div>
+      </div>
+
+      <!-- 27. Toe Touches -->
+      <div class="day-card" data-ex="Toe Touches">
+        <svg viewBox="0 0 24 24"><path d="M6 13h12v2H6z"/></svg>
+        <div class="day-label">Toe Touches</div>
+      </div>
+
+      <!-- 28. Inchworm -->
+      <div class="day-card" data-ex="Inchworm">
+        <svg viewBox="0 0 24 24"><path d="M4 12h16v2H4z"/></svg>
+        <div class="day-label">Inchworm</div>
+      </div>
+
+      <!-- 29. Step‑ups -->
+      <div class="day-card" data-ex="Step-ups">
+        <svg viewBox="0 0 24 24"><path d="M5 14h14v2H5z"/></svg>
+        <div class="day-label">Step-ups</div>
+      </div>
+
+      <!-- 30. Side Lunges -->
+      <div class="day-card" data-ex="Side Lunges">
+        <svg viewBox="0 0 24 24"><path d="M6 12h12v2H6z"/></svg>
+        <div class="day-label">Side Lunges</div>
+      </div>
+
+      <!-- 31. Donkey Kicks -->
+      <div class="day-card" data-ex="Donkey Kicks">
+        <svg viewBox="0 0 24 24"><path d="M4 13h16v2H4z"/></svg>
+        <div class="day-label">Donkey Kicks</div>
+      </div>
+
+      <!-- 32. Fire Hydrants -->
+      <div class="day-card" data-ex="Fire Hydrants">
+        <svg viewBox="0 0 24 24"><path d="M5 12h14v2H5z"/></svg>
+        <div class="day-label">Fire Hydrants</div>
+      </div>
+
+      <!-- 33. Heel Taps -->
+      <div class="day-card" data-ex="Heel Taps">
+        <svg viewBox="0 0 24 24"><path d="M8 13h8v2H8z"/></svg>
+        <div class="day-label">Heel Taps</div>
+      </div>
+
+      <!-- 34. Bird Dog -->
+      <div class="day-card" data-ex="Bird Dog">
+        <svg viewBox="0 0 24 24"><path d="M4 12h16v2H4z"/></svg>
+        <div class="day-label">Bird Dog</div>
+      </div>
+
+      <!-- 35. Cobra Stretch -->
+      <div class="day-card" data-ex="Cobra Stretch">
+        <svg viewBox="0 0 24 24"><path d="M6 14h12v2H6z"/></svg>
+        <div class="day-label">Cobra Stretch</div>
+      </div>
+
+      <!-- 36. Child’s Pose -->
+      <div class="day-card" data-ex="Child's Pose">
+        <svg viewBox="0 0 24 24"><path d="M5 12h14v2H5z"/></svg>
+        <div class="day-label">Child’s Pose</div>
+      </div>
+
+      <!-- 37. Cat‑Cow -->
+      <div class="day-card" data-ex="Cat-Cow">
+        <svg viewBox="0 0 24 24"><path d="M4 13h16v2H4z"/></svg>
+        <div class="day-label">Cat‑Cow</div>
+      </div>
+
+      <!-- 38. Arm Raises -->
+      <div class="day-card" data-ex="Arm Raises">
+        <svg viewBox="0 0 24 24"><path d="M8 12h8v2H8z"/></svg>
+        <div class="day-label">Arm Raises</div>
+      </div>
+
+      <!-- 39. Knee Push‑ups -->
+      <div class="day-card" data-ex="Knee Push-ups">
+        <svg viewBox="0 0 24 24"><path d="M6 13h12v2H6z"/></svg>
+        <div class="day-label">Knee Push-ups</div>
+      </div>
+
+      <!-- 40. Wide Squats -->
+      <div class="day-card" data-ex="Wide Squats">
+        <svg viewBox="0 0 24 24"><path d="M4 12h16v2H4z"/></svg>
+        <div class="day-label">Wide Squats</div>
+      </div>
+
+    </div> <!-- END activities-grid -->
+  </section>
+</div> <!-- END activities-screen -->
+
+  <!-- SETTINGS MODULE -->
+<div id="settings-screen">
+
+  <header>
+    <div class="logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 64 64">
+          <path d="M4 36h20l4-6h20l4 6h8v6H4v-6zm36-18h12v6H36l-4 6H20v-6h12l4-6z"/>
+        </svg>
+      </div>
+      <div>
+        <div class="logo-text">Settings</div>
+        <div class="tagline">Personal profile</div>
+      </div>
+    </div>
+  </header>
+
+  <section class="section">
+    <div class="section-header">
+      <div class="section-title">Your Stats</div>
+      <div class="section-subtitle">Tailored workouts</div>
+    </div>
+
+    <div class="chip-row" style="flex-direction:column;gap:12px;">
+
+      <input id="set-weight" type="number" placeholder="Weight (kg)"
+        style="padding:10px;border-radius:10px;border:none;">
+
+      <input id="set-height" type="number" placeholder="Height (cm)"
+        style="padding:10px;border-radius:10px;border:none;">
+
+      <input id="set-age" type="number" placeholder="Age"
+        style="padding:10px;border-radius:10px;border:none;">
+
+      <select id="set-level" style="padding:10px;border-radius:10px;border:none;">
+        <option value="">Fitness level</option>
+        <option value="Beginner">Beginner</option>
+        <option value="Intermediate">Intermediate</option>
+        <option value="Advanced">Advanced</option>
+      </select>
+
+      <select id="set-goal" style="padding:10px;border-radius:10px;border:none;">
+        <option value="">Goal</option>
+        <option value="Weight Loss">Weight Loss</option>
+        <option value="Strength">Strength</option>
+        <option value="Endurance">Endurance</option>
+      </select>
+
+    </div>
+
+    <div class="btn-row">
+      <button class="primary" id="save-settings-btn">Save</button>
+    </div>
+
+  </section>
+</div>
+
+  <!-- FLOW MODULE -->
+<section class="section" id="flow-section">
+
+  <div class="flow-title" id="flow-title">Activity</div>
+
+  <div class="flow-timer" id="flow-timer">00:00</div>
+
+  <div class="progress-outer">
+    <div class="progress-inner" id="flow-progress"></div>
+  </div>
+
+  <div class="btn-row">
+    <button class="primary" id="flow-start-btn">Start</button>
+    <button class="secondary" id="flow-skip-btn">Skip</button>
+    <button class="secondary" id="flow-stop-btn">Stop</button>
+  </div>
+
+</section>
+
+  <!-- SUMMARY MODULE -->
+<section class="section" id="summary-section">
+
+  <div class="section-header">
+    <div class="section-title">Workout Summary</div>
+    <div class="section-subtitle">Session complete</div>
+  </div>
+
+  <div class="summary-row">
+    <div>Duration</div>
+    <div id="summary-duration">0 min</div>
+  </div>
+
+  <div class="summary-row">
+    <div>Exercises</div>
+    <div id="summary-exercises">0</div>
+  </div>
+
+  <div class="summary-row">
+    <div>Calories</div>
+    <div id="summary-calories">0 kcal</div>
+  </div>
+
+  <div class="badge" id="summary-badge">Great work!</div>
+
+  <div class="btn-row">
+    <button class="primary" id="summary-home-btn">Return Home</button>
+  </div>
+
+</section>
+
+
+</div>
+
+<!-- NAVIGATION MODULE -->
+<div id="bottom-nav">
+  <div class="nav-item active" data-screen="home-screen">
+    <svg viewBox="0 0 24 24">
+      <path d="M3 12l9-9 9 9v9h-6v-6h-6v6H3z"/>
+    </svg>
+    Home
+  </div>
+
+  <div class="nav-item" data-screen="activities-screen">
+    <svg viewBox="0 0 24 24">
+      <path d="M12 2l4 8h-8l4-8zm0 20l-4-8h8l-4 8z"/>
+    </svg>
+    Activities
+  </div>
+
+  <div class="nav-item" data-screen="settings-screen">
+    <svg viewBox="0 0 24 24">
+      <path d="M12 8a4 4 0 110 8 4 4 0 010-8zm9 4l-2 1 1 2-2 2-2-1-1 2h-3l-1-2-2 1-2-2 1-2-2-1v-3l2-1-1-2 2-2 2 1 1-2h3l1 2 2-1 2 2-1 2 2 1v3z"/>
+    </svg>
+    Settings
+  </div>
+</div>
+
+
+<script>
+/* ---------------------------
+   BASIC HELPERS
+----------------------------*/
+const $ = (id) => document.getElementById(id);
+const qs = (sel) => document.querySelector(sel);
+const qsa = (sel) => document.querySelectorAll(sel);
+
+/* ---------------------------
+   NAVIGATION
+----------------------------*/
+qsa(".nav-item").forEach(item => {
+  item.addEventListener("click", () => {
+    const screen = item.dataset.screen;
+
+    // hide all screens
+    ["home-screen","activities-screen","settings-screen","flow-section","summary-section"]
+      .forEach(id => $(id).style.display = "none");
+
+    // show selected
+    $(screen).style.display = "block";
+
+    // update nav active
+    qsa(".nav-item").forEach(n => n.classList.remove("active"));
+    item.classList.add("active");
+  });
+});
+
+/* ---------------------------
+   SETTINGS SAVE
+----------------------------*/
+$("save-settings-btn").addEventListener("click", () => {
+  const profile = {
+    weight: $("set-weight").value,
+    height: $("set-height").value,
+    age: $("set-age").value,
+    level: $("set-level").value,
+    goal: $("set-goal").value
+  };
+  localStorage.setItem("forgeProfile", JSON.stringify(profile));
+});
+
+/* ---------------------------
+   WORKOUT GENERATION
+----------------------------*/
+const exercises = Array.from(qsa("#activities-grid .day-card"))
+  .map(card => card.dataset.ex);
+
+let generatedWorkout = [];
+
+function generateWorkout() {
+  const duration = qs("#duration-chips .active").dataset.duration;
+  const focus = qs("#focus-chips .active").dataset.focus;
+
+  const count = Math.floor(duration / 2); // simple rule: 1 exercise per 2 min
+  generatedWorkout = [];
+
+  for (let i = 0; i < count; i++) {
+    const pick = exercises[Math.floor(Math.random() * exercises.length)];
+    generatedWorkout.push(pick);
+  }
+
+  const list = $("workout-list");
+  list.innerHTML = "";
+  generatedWorkout.forEach(ex => {
+    const row = document.createElement("div");
+    row.className = "workout-item";
+    row.innerHTML = `<div>${ex}</div><div>2 min</div>`;
+    list.appendChild(row);
+  });
+}
+
+$("generate-btn").addEventListener("click", generateWorkout);
+
+/* ---------------------------
+   START SESSION → FLOW SCREEN
+----------------------------*/
+$("start-session-btn").addEventListener("click", () => {
+  if (generatedWorkout.length === 0) generateWorkout();
+
+  currentIndex = 0;
+  startExercise();
+  showFlow();
+});
+
+function showFlow() {
+  ["home-screen","activities-screen","settings-screen","summary-section"]
+    .forEach(id => $(id).style.display = "none");
+  $("flow-section").style.display = "block";
+
+  // hide bottom nav during workout
+  $("bottom-nav").style.display = "none";
+}
+
+/* ---------------------------
+   FLOW LOGIC
+----------------------------*/
+let currentIndex = 0;
+let timer = 0;
+let interval = null;
+
+function startExercise() {
+  const ex = generatedWorkout[currentIndex];
+  $("flow-title").innerText = ex;
+  timer = 120; // 2 min per exercise
+  updateTimer();
+  startTimer();
+}
+
+function startTimer() {
+  clearInterval(interval);
+  interval = setInterval(() => {
+    timer--;
+    updateTimer();
+    updateProgress();
+
+    if (timer <= 0) nextExercise();
+  }, 1000);
+}
+
+function updateTimer() {
+  const m = String(Math.floor(timer / 60)).padStart(2,"0");
+  const s = String(timer % 60).padStart(2,"0");
+  $("flow-timer").innerText = `${m}:${s}`;
+}
+
+function updateProgress() {
+  const pct = (120 - timer) / 120 * 100;
+  $("flow-progress").style.width = pct + "%";
+}
+
+function nextExercise() {
+  currentIndex++;
+  if (currentIndex >= generatedWorkout.length) {
+    finishWorkout();
+  } else {
+    startExercise();
+  }
+}
+
+$("flow-skip-btn").addEventListener("click", nextExercise);
+
+$("flow-stop-btn").addEventListener("click", finishWorkout);
+
+/* ---------------------------
+   SUMMARY
+----------------------------*/
+function finishWorkout() {
+  clearInterval(interval);
+
+  $("flow-section").style.display = "none";
+  $("summary-section").style.display = "block";
+
+  $("bottom-nav").style.display = "flex";
+
+  $("summary-duration").innerText = qs("#duration-chips .active").dataset.duration + " min";
+  $("summary-exercises").innerText = generatedWorkout.length;
+  $("summary-calories").innerText = (generatedWorkout.length * 8) + " kcal";
+}
+
+$("summary-home-btn").addEventListener("click", () => {
+  $("summary-section").style.display = "none";
+  $("home-screen").style.display = "block";
+});
+
+/* ---------------------------
+   CHIP SELECTORS
+----------------------------*/
+function activateChip(rowId) {
+  qsa(`#${rowId} .chip`).forEach(chip => {
+    chip.addEventListener("click", () => {
+      qsa(`#${rowId} .chip`).forEach(c => c.classList.remove("active"));
+      chip.classList.add("active");
+    });
+  });
+}
+
+activateChip("duration-chips");
+activateChip("focus-chips");
+
+/* ---------------------------
+   ACTIVITIES TAP
+----------------------------*/
+qsa("#activities-grid .day-card").forEach(card => {
+  card.addEventListener("click", () => {
+    alert(card.dataset.ex);
+  });
+});
+
+// SPLASH LOGIC
+window.addEventListener("load", () => {
+  const splash = document.getElementById("splash");
+  setTimeout(() => {
+    splash.classList.add("hide");
+    document.getElementById("main-app").classList.add("show");
+  }, 1800);
+});
+
+</script>
+
+</body>
+</html>
